@@ -19,7 +19,7 @@ The cleaned `iteration-0` experiments support two complementary article angles:
 
 | PR | Branch | Target | Scope | Status |
 |---|---|---|---|---|
-| **PR #1 (Phase 1)** | `bugfix/iter0-phase1-splits-harness` | `bugfix/iteration-0-thesis-fixed` | Clean dataset prep (remove 84 `/TO STANDARDIZE/` + 6 `/Heritage students/` duplicates, fix 12 unmapped score strings, flag `<10`-word stubs), canonical `StratifiedGroupKFold` by `Student_ID` + inner dev splits, shared `src/eval_utils.py` (OOF saver, CM sanity assertion, coarse 3-band & exam-level eval, paired & cluster bootstrap), updated `01_preprocessing` notebook, unit tests | **IN PROGRESS** |
+| **PR #1 (Phase 1)** | `bugfix/iter0-phase1-splits-harness` | `bugfix/iteration-0-thesis-fixed` | Clean dataset prep (remove 84 `/TO STANDARDIZE/` + 6 `/Heritage students/` duplicates, fix 12 unmapped score strings, flag `<10`-word stubs), canonical `StratifiedGroupKFold` by `Student_ID` + inner dev splits, shared `src/eval_utils.py` (OOF saver, CM sanity assertion, coarse 3-band & exam-level eval, paired & cluster bootstrap), updated `01_preprocessing` notebook, unit tests | **MERGED** |
 | **PR #2 (Phase 2)** | `bugfix/iter0-phase2-features-baselines` | `bugfix/iteration-0-thesis-fixed` | Re-align 19 & 24 features to cleaned cohort (document `smog` floor effect), fix Dummy baselines, add Length-only + `Feature-24 + Length` ablation, add `TF-IDF (word+char) + Ridge/CORAL`, complete symmetric 19 vs. 24 matrix (`Ridge`, `LogReg CE`, `Feature-CORAL`, `Feature-CORN` linear & MLP), add `LightGBM`/`CatBoost` tabular baseline | PENDING |
 | **PR #3 (Phase 3)** | `bugfix/iter0-phase3-deep-models` | `bugfix/iteration-0-thesis-fixed` | Refactor `05_deep_models/` (`XLM-R` × 4 heads: MSE, CE, CORAL, CORN) to strict nested inner-dev early stopping + outer-test OOF saving + verified `coral_bias` checkpoint reload + expected-rank vs. 0.5-threshold ablation; add `DeepPavlov/rubert-base-cased` (× 4 heads) on identical folds; report 512-token truncation stats | PENDING |
 | **PR #4 (Phase 4)** | `bugfix/iter0-phase4-hybrid-fusion` | `bugfix/iteration-0-thesis-fixed` | Fix Early Fusion (`CoralLoss()` batch-mean + matched LR, scaler fit on inner-train only); fix Late Fusion (load saved inner-dev & outer-test OOF preds of best standalone Deep CORAL + best Feature model, tune $\alpha$ strictly on inner-dev) | PENDING |
@@ -31,11 +31,11 @@ The cleaned `iteration-0` experiments support two complementary article angles:
 ## Phase-by-Phase Acceptance Criteria
 
 ### PR #1 (`bugfix/iter0-phase1-splits-harness`)
-- [ ] `src/data_prep.py` excludes `/TO STANDARDIZE/` (84 twins) and `/Heritage students/` (6 duplicates), fixes all 12 unmapped raw score strings, preserves `Student_ID`, `Year`, `Test_type`, `Prompt`, `exam_id`, `word_count`, `is_stub`.
-- [ ] Canonical `splits_5fold_group.csv` has **0 `Student_ID` overlap** between `inner_train`, `inner_dev`, and `outer_test` in all 5 folds, and balanced 8-class stratification.
-- [ ] `src/eval_utils.py` computes QWK, MAE, RMSE, Accuracy, Macro-F1, per-class F1/recall, true 3-band coarse metrics (`{0,1}`, `{2,3,4}`, `{5,6,7}`), exam-level aggregated metrics, paired & student-cluster bootstrap significance tests, and asserts CM metrics == logged CV metrics.
-- [ ] `notebooks/01_preprocessing/reprocessing_updated_marks_scale.ipynb` updated cleanly to invoke `src/data_prep.py` and run token-length/truncation audit.
-- [ ] `tests/test_phase1.py` passes 100%, and `results/dataset_audit_summary.json` is verified PII-free.
+- [x] `src/data_prep.py` excludes `/TO STANDARDIZE/` (84 twins) and `/Heritage students/` (6 duplicates), fixes all 12 unmapped raw score strings, preserves `Student_ID`, `Year`, `Test_type`, `Prompt`, `exam_id`, `word_count`, `is_stub`.
+- [x] Canonical `splits_5fold_group.csv` has **0 `Student_ID` overlap** between `inner_train`, `inner_dev`, and `outer_test` in all 5 folds, and balanced 8-class stratification.
+- [x] `src/eval_utils.py` computes QWK, MAE, RMSE, Accuracy, Macro-F1, per-class F1/recall, true 3-band coarse metrics (`{0,1}`, `{2,3,4}`, `{5,6,7}`), exam-level aggregated metrics, paired & student-cluster bootstrap significance tests, and asserts CM metrics == logged CV metrics.
+- [x] `notebooks/01_preprocessing/reprocessing_updated_marks_scale.ipynb` updated cleanly to invoke `src/data_prep.py` and run token-length/truncation audit.
+- [x] `tests/test_phase1.py` passes 100%, and `results/dataset_audit_summary.json` is verified PII-free.
 
 ### PR #2 (`bugfix/iter0-phase2-features-baselines`)
 - [ ] All baselines consume canonical `splits_5fold_group.csv` and save OOF predictions via `src/eval_utils.py`.
