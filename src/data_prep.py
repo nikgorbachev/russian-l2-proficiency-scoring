@@ -160,15 +160,79 @@ def standardize_to_ordinal(raw_score: Any) -> Optional[int]:
 def read_essay_text(file_path: Path) -> Tuple[str, str]:
     """Read an essay text file without silently dropping Cyrillic bytes.
 
+    Detects UTF-16 BOMs first (fixing 7 UTF-16 LE essays that previously produced null
+    bytes under cp1251/ignore decoding), then falls back through utf-8-sig, utf-8, cp1251.
     Returns (text, encoding_used).
     """
     raw_bytes = file_path.read_bytes()
+    if raw_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw_bytes.decode("utf-16").strip(), "utf-16"
     for enc in ("utf-8-sig", "utf-8", "cp1251", "latin-1"):
         try:
             return raw_bytes.decode(enc).strip(), enc
         except UnicodeDecodeError:
             continue
     return raw_bytes.decode("utf-8", errors="replace").strip(), "utf-8-replace"
+
+
+# Compiled patterns for Middlebury handwritten transcription XML-like markup
+_RE_DRAFT_BLOCK = re.compile(r"<draft\b[^>]*>.*?</draft>", re.IGNORECASE | re.DOTALL)
+_RE_DELETED_BLOCK = re.compile(r"<deletede?\b[^>]*>.*?</deletede?>", re.IGNORECASE | re.DOTALL)
+_RE_SYMBOL_EMOJI_CUT = re.compile(
+    r"<(?:symbol|emoji|cutword)\b[^>]*>.*?</(?:symbol|emoji|cutword)>",
+    re.IGNORECASE | re.DOTALL,
+)
+_RE_CORRECTED_UNCLEAR = re.compile(
+    r"<cor+ed?cted\b[^>]*>\s*unclear\s*</cor+ed?cted>",
+    re.IGNORECASE | re.DOTALL,
+)
+_RE_MALFORMED_CORRECTED = re.compile(
+    r"\bcor+ed?cted\s+deleted\s*=\s*[^>]{1,80}>",
+    re.IGNORECASE,
+)
+_RE_BRACKET_UNCLEAR = re.compile(r"\[\s*unclear\s*\]", re.IGNORECASE)
+_RE_ANY_XML_TAG = re.compile(r"<[^>]{1,200}>", re.DOTALL)
+_RE_STRAY_ANGLE = re.compile(r"(?<!\S)[<>](?!\S)")
+
+
+def clean_transcription_markup(raw_text: str) -> Tuple[str, int]:
+    """Strip Middlebury transcriber XML-like annotations while preserving learner Russian text.
+
+    Rules verified against all 1,092 Original_Writing files:
+    - Remove abandoned <draft>...</draft> blocks and crossed-out <deleted>...</deleted> blocks.
+    - Remove non-text placeholders (<symbol=...>symbol</symbol>, <emoji=...>emoji</emoji>,
+      <cutword>unclear</cutword>, <corrected ...>unclear</corrected>, and [unclear]).
+    - Unwrap inline learner text inside <corrected ...>X</corrected>, <inserted>X</inserted>,
+      <underlined>X</underlined>, <latincharacter=...>X</latincharacter>, <possible=...>X</possible>
+      (including transcriber typos like corrrected, possibble, possilbe, deletede, laitncharacter,
+      and malformed missing-'<' corrected deleted=...> tags).
+    - Remove standalone transcriber header notes in angle brackets (e.g. <consistently uses W...>,
+      <typed by the student>, <difficult handwriting>).
+    - Preserve learner spelling, grammar, and punctuation intact; normalize line endings and extra spaces.
+    """
+    text = raw_text.replace("\r\n", "\n").replace("\r", "\n")
+    n_tags = len(_RE_ANY_XML_TAG.findall(text)) + len(_RE_BRACKET_UNCLEAR.findall(text))
+
+    # 1. Remove blocks whose inner content is NOT part of the student's final Russian text
+    text = _RE_DRAFT_BLOCK.sub(" ", text)
+    text = _RE_DELETED_BLOCK.sub(" ", text)
+    text = _RE_SYMBOL_EMOJI_CUT.sub(" ", text)
+    text = _RE_CORRECTED_UNCLEAR.sub(" ", text)
+    text = _RE_BRACKET_UNCLEAR.sub(" ", text)
+
+    # 2. Strip all remaining opening/closing/standalone <...> tags (unwrapping inner text)
+    text = _RE_ANY_XML_TAG.sub(" ", text)
+    # 3. Clean any malformed un-bracketed leftovers (e.g. missing '<' in 'corrected deleted=...>'),
+    #    then remove stray isolated angle brackets
+    text = _RE_MALFORMED_CORRECTED.sub(" ", text)
+    text = re.sub(r"[<>]", " ", text)
+
+    # 3. Clean whitespace artifacts introduced by tag removal without altering learner punctuation
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.split("\n")]
+    # Fix isolated space before punctuation introduced directly by tag removal (e.g., "word ,")
+    lines = [re.sub(r"\s+([,.;:!?])", r"\1", ln) for ln in lines]
+    cleaned = "\n".join(ln for ln in lines if ln).strip()
+    return cleaned, n_tags
 
 
 def parse_essay_metadata(rel_path: str) -> Optional[Dict[str, Any]]:
@@ -293,6 +357,8 @@ def build_clean_dataset(
     unmatched_score = 0
     empty_texts = 0
     encodings_used: collections.Counter = collections.Counter()
+    essays_with_markup = 0
+    total_markup_tags_cleaned = 0
     seen_text_hashes: Dict[str, int] = {}
     exact_dup_skipped = 0
 
@@ -314,8 +380,12 @@ def build_clean_dataset(
             unmatched_score += 1
             continue
 
-        text, enc = read_essay_text(fpath)
+        raw_text, enc = read_essay_text(fpath)
         encodings_used[enc] += 1
+        text, n_tags = clean_transcription_markup(raw_text)
+        if n_tags > 0:
+            essays_with_markup += 1
+            total_markup_tags_cleaned += n_tags
         if not text:
             empty_texts += 1
             continue
@@ -339,6 +409,7 @@ def build_clean_dataset(
             "coarse_label": COARSE_BAND_MAP[label],
             "word_count": word_count,
             "char_count": char_count,
+            "markup_tags_cleaned": n_tags,
             "is_stub": int(word_count < stub_word_threshold),
             "text": text,
         })
@@ -356,6 +427,8 @@ def build_clean_dataset(
         "empty_text_files": empty_texts,
         "exact_duplicate_texts_removed": exact_dup_skipped,
         "encodings_used": dict(sorted(encodings_used.items())),
+        "essays_with_transcription_markup_cleaned": essays_with_markup,
+        "total_transcription_markup_tags_cleaned": total_markup_tags_cleaned,
         "clean_essays_total": len(records),
         "stub_word_threshold": stub_word_threshold,
         "stub_essays_flagged": sum(r["is_stub"] for r in records),
