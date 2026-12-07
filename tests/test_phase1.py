@@ -9,7 +9,9 @@ import unittest
 from pathlib import Path
 
 from src.data_prep import (
+    clean_transcription_markup,
     parse_essay_metadata,
+    read_essay_text,
     standardize_to_ordinal,
     stratified_group_kfold_indices,
 )
@@ -73,11 +75,50 @@ class TestDataPrep(unittest.TestCase):
             self.assertTrue(in_f.isdisjoint(out_f))
             self.assertGreater(len(in_f), 0)
 
+    def test_clean_transcription_markup_and_utf16(self):
+        raw = (
+            "<consistently uses W instead of Ш>\r\n"
+            "<draft>Черновик</draft>\r\n"
+            'Привет! Как ты <latincharacter="знаеwь">знаешь</latincharacter>, '
+            'я <deleted="пошёл"></deleted> поехал [unclear] '
+            '<corrected deleted="дома">домой</corrected> '
+            '<corrected deleted="unclear">unclear</corrected> '
+            '<inserted>вчера</inserted> <symbol=arrow>symbol</symbol> '
+            'и corrected deleted="тих">тихо жил.'
+        )
+        cleaned, n_tags = clean_transcription_markup(raw)
+        self.assertGreater(n_tags, 5)
+        self.assertNotIn("<", cleaned)
+        self.assertNotIn(">", cleaned)
+        self.assertNotIn("unclear", cleaned.lower())
+        self.assertNotIn("Черновик", cleaned)
+        self.assertNotIn("пошёл", cleaned)
+        self.assertIn("знаешь,", cleaned)
+        self.assertIn("домой", cleaned)
+        self.assertIn("вчера", cleaned)
+        self.assertIn("тихо жил.", cleaned)
+
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "utf16_sample.txt"
+            p.write_bytes("Привет мир!".encode("utf-16"))
+            txt, enc = read_essay_text(p)
+            self.assertEqual(enc, "utf-16")
+            self.assertEqual(txt, "Привет мир!")
+            self.assertNotIn("\x00", txt)
+
     def test_generated_splits_and_audit_summary_if_present(self):
         split_path = Path("data/processed/splits_5fold_group.csv")
+        clean_path = Path("data/processed/training_data_clean.csv")
         summary_path = Path("results/dataset_audit_summary.json")
         if not split_path.exists():
             self.skipTest("Private data/processed/splits_5fold_group.csv not generated in this environment.")
+
+        with clean_path.open("r", encoding="utf-8") as f:
+            clean_rows = list(csv.DictReader(f))
+        self.assertEqual(len(clean_rows), 1092)
+        self.assertEqual(sum(1 for r in clean_rows if "\x00" in r["text"]), 0)
+        self.assertEqual(sum(1 for r in clean_rows if "<" in r["text"] or ">" in r["text"]), 0)
+        self.assertEqual(sum(1 for r in clean_rows if "[unclear]" in r["text"].lower()), 0)
 
         with split_path.open("r", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))

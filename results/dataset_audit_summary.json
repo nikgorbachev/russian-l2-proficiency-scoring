@@ -13,12 +13,14 @@
     "empty_text_files": 0,
     "exact_duplicate_texts_removed": 0,
     "encodings_used": {
-      "cp1251": 7,
+      "utf-16": 7,
       "utf-8-sig": 1085
     },
+    "essays_with_transcription_markup_cleaned": 1002,
+    "total_transcription_markup_tags_cleaned": 25109,
     "clean_essays_total": 1092,
     "stub_word_threshold": 10,
-    "stub_essays_flagged": 12
+    "stub_essays_flagged": 14
   },
   "dataset_stats": {
     "n_essays": 1092,
@@ -65,12 +67,12 @@
     },
     "word_count_stats": {
       "min": 3,
-      "p10": 60,
-      "median": 165,
-      "mean": 179.58,
-      "p90": 320,
-      "p95": 370,
-      "max": 738
+      "p10": 52,
+      "median": 150,
+      "mean": 162.59,
+      "p90": 292,
+      "p95": 334,
+      "max": 622
     }
   },
   "split_protocol": {
