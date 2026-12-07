@@ -1,0 +1,61 @@
+# `iteration-0` Bugfix PR Roadmap & Agent Session Tracker
+
+This file coordinates multi-session agent execution for fixing all verified bugs and methodological gaps from the M.Sc. thesis (`N = 1,138` raw → cleaned `Original_Writing` cohort) into a publishable `iteration-0` benchmark and manuscript.
+
+## Branch & PR Architecture
+
+- **Integration branch:** `bugfix/iteration-0-thesis-fixed`
+- **Final merge target:** `articles` (contains `articles/iteration-0/`, `articles/iteration-1/`, `articles/iteration-2/`)
+- **Rule:** Each Phase gets its own feature/bugfix branch opened as a PR into `bugfix/iteration-0-thesis-fixed`. Never commit raw student essays, student names, or PII (`data/` is gitignored). Commit only code, notebooks (without raw student text outputs), anonymized aggregate JSON/CSV metrics, and LaTeX/figures.
+
+## Target Publication Tracks
+The cleaned `iteration-0` experiments support two complementary article angles:
+1. **Track A — NLP Venue (ACL/BEA Workshop, LREC-COLING, RANLP):** Morphologically rich learner-text modeling, ordinal inductive bias (CORAL/CORN vs. MSE/CE), multilingual vs. monolingual encoders (`XLM-R` vs. `DeepPavlov/rubert-base-cased`), length confounding, hybrid fusion, statistical significance.
+2. **Track B — SLA / Assessment / Pedagogy Venue (*Assessing Writing*, *Language Testing*, *Russian Language Journal*):** Replacing subjective/ad-hoc grading rubrics with a transparent two-track institutional framework ("Evaluator" Transformer for placement + "Tutor" interpretable linguistic features for formative feedback), plus exam-level holistic scoring aggregation.
+
+---
+
+## PR Checklist & Status
+
+| PR | Branch | Target | Scope | Status |
+|---|---|---|---|---|
+| **PR #1 (Phase 1)** | `bugfix/iter0-phase1-splits-harness` | `bugfix/iteration-0-thesis-fixed` | Clean dataset prep (remove 84 `/TO STANDARDIZE/` + 6 `/Heritage students/` duplicates, fix 12 unmapped score strings, flag `<10`-word stubs), canonical `StratifiedGroupKFold` by `Student_ID` + inner dev splits, shared `src/eval_utils.py` (OOF saver, CM sanity assertion, coarse 3-band & exam-level eval, paired & cluster bootstrap), updated `01_preprocessing` notebook, unit tests | **IN PROGRESS** |
+| **PR #2 (Phase 2)** | `bugfix/iter0-phase2-features-baselines` | `bugfix/iteration-0-thesis-fixed` | Re-align 19 & 24 features to cleaned cohort (document `smog` floor effect), fix Dummy baselines, add Length-only + `Feature-24 + Length` ablation, add `TF-IDF (word+char) + Ridge/CORAL`, complete symmetric 19 vs. 24 matrix (`Ridge`, `LogReg CE`, `Feature-CORAL`, `Feature-CORN` linear & MLP), add `LightGBM`/`CatBoost` tabular baseline | PENDING |
+| **PR #3 (Phase 3)** | `bugfix/iter0-phase3-deep-models` | `bugfix/iteration-0-thesis-fixed` | Refactor `05_deep_models/` (`XLM-R` × 4 heads: MSE, CE, CORAL, CORN) to strict nested inner-dev early stopping + outer-test OOF saving + verified `coral_bias` checkpoint reload + expected-rank vs. 0.5-threshold ablation; add `DeepPavlov/rubert-base-cased` (× 4 heads) on identical folds; report 512-token truncation stats | PENDING |
+| **PR #4 (Phase 4)** | `bugfix/iter0-phase4-hybrid-fusion` | `bugfix/iteration-0-thesis-fixed` | Fix Early Fusion (`CoralLoss()` batch-mean + matched LR, scaler fit on inner-train only); fix Late Fusion (load saved inner-dev & outer-test OOF preds of best standalone Deep CORAL + best Feature model, tune $\alpha$ strictly on inner-dev) | PENDING |
+| **PR #5 (Phase 5)** | `bugfix/iter0-phase5-eval-plots` | `bugfix/iteration-0-thesis-fixed` | Master `07_visualizations/evaluate_and_plot_all.ipynb`: auto-generate all LaTeX tables (`mean ± std` + bootstrap $p$-values), Fig 1 (class + token length dist), Fig 2 (CORAL thresholds + CORN weights), Fig 3 (verified 8×8 & 3-band coarse CMs with `assert_cm_matches_metrics`), Fig 4 (leaderboard with error bars), and anonymized severe-error audit | PENDING |
+| **PR #6 (Phase 6)** | `bugfix/iter0-phase6-article-rewrite` | `bugfix/iteration-0-thesis-fixed` | Rewrite `articles/iteration-0/main.tex` in ACL/BEA two-column style + verified `references.bib`, embed Phase 5 tables & figures, remove all fabricated rows/claims/placeholders, add Limitations & Ethics/Privacy statements, verify clean compilation | PENDING |
+
+---
+
+## Phase-by-Phase Acceptance Criteria
+
+### PR #1 (`bugfix/iter0-phase1-splits-harness`)
+- [ ] `src/data_prep.py` excludes `/TO STANDARDIZE/` (84 twins) and `/Heritage students/` (6 duplicates), fixes all 12 unmapped raw score strings, preserves `Student_ID`, `Year`, `Test_type`, `Prompt`, `exam_id`, `word_count`, `is_stub`.
+- [ ] Canonical `splits_5fold_group.csv` has **0 `Student_ID` overlap** between `inner_train`, `inner_dev`, and `outer_test` in all 5 folds, and balanced 8-class stratification.
+- [ ] `src/eval_utils.py` computes QWK, MAE, RMSE, Accuracy, Macro-F1, per-class F1/recall, true 3-band coarse metrics (`{0,1}`, `{2,3,4}`, `{5,6,7}`), exam-level aggregated metrics, paired & student-cluster bootstrap significance tests, and asserts CM metrics == logged CV metrics.
+- [ ] `notebooks/01_preprocessing/reprocessing_updated_marks_scale.ipynb` updated cleanly to invoke `src/data_prep.py` and run token-length/truncation audit.
+- [ ] `tests/test_phase1.py` passes 100%, and `results/dataset_audit_summary.json` is verified PII-free.
+
+### PR #2 (`bugfix/iter0-phase2-features-baselines`)
+- [ ] All baselines consume canonical `splits_5fold_group.csv` and save OOF predictions via `src/eval_utils.py`.
+- [ ] Symmetric Feature-19 & Feature-24 results for Ridge (L2), LogReg (CE), Feature-CORAL, Feature-CORN (linear & MLP).
+- [ ] Length-only baseline, `Feature-24 + Length` ablation, `TF-IDF (word+char) + Ridge/CORAL`, and `LightGBM`/`CatBoost` included.
+
+### PR #3 (`bugfix/iter0-phase3-deep-models`)
+- [ ] `xlm-roberta-base` and `DeepPavlov/rubert-base-cased` trained on identical outer/inner group splits across MSE, CE, CORAL, CORN heads.
+- [ ] Early stopping strictly on `inner_dev`; OOF predictions & logits saved directly from untouched `outer_test`.
+- [ ] `coral_bias` save/reload test asserted; both `round(sum(probs))` and `sum(probs > 0.5)` logged.
+
+### PR #4 (`bugfix/iter0-phase4-hybrid-fusion`)
+- [ ] Early Fusion uses identical `CoralLoss()` (batch mean) and matched LR; scaler fit strictly on `inner_train`.
+- [ ] Late Fusion uses saved OOF predictions of standalone best Deep CORAL + best Feature model; $\alpha$ tuned strictly on `inner_dev`.
+
+### PR #5 (`bugfix/iter0-phase5-eval-plots`)
+- [ ] Zero hardcoded metrics; every table and chart generated directly from `results/oof/*.csv`.
+- [ ] All confusion matrices pass `assert_cm_matches_metrics()`.
+- [ ] Paired bootstrap & student-cluster bootstrap $p$-values exported.
+
+### PR #6 (`bugfix/iter0-phase6-article-rewrite`)
+- [ ] Clean ACL/BEA two-column `main.tex` + verified `references.bib` (zero hallucinated venues/authors).
+- [ ] Zero fabricated numbers or architecture claims; includes Limitations & Ethics/Data Privacy sections.

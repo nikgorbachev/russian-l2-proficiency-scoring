@@ -1,0 +1,31 @@
+# Privacy: never commit raw student data, processed essay texts, or lookup tables
+data/*
+!data/.gitignore
+
+# Python & Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Model checkpoints & large binaries
+*.pt
+*.pth
+*.bin
+*.safetensors
+results_*/
+best_essay_model/
+
+# OS & LaTeX build artifacts
+.DS_Store
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz

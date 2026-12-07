@@ -1,0 +1,201 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+
+\title{Ordinal Inductive Bias for Automated Essay Scoring in Russian:\\
+Transformer, Feature, and Hybrid Models under Low-Resource Conditions}
+\author{Anonymous ACL Submission}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Automated Essay Scoring (AES) for morphologically rich languages remains underexplored compared to English-centric benchmarks. We study Russian learner essays from the Middlebury Russian School, annotated on an eight-level ACTFL-derived scale. We systematically compare interpretable feature-based models, multilingual Transformer encoders (XLM-RoBERTa), and hybrid fusion strategies under low-resource conditions ($N=1,138$), with particular attention to ordinal loss objectives. Across stratified five-fold cross-validation, Transformer models substantially outperform feature-only baselines, while explicit ordinal modeling provides consistent advantages over metric regression and nominal classification. Our best system, XLM-RoBERTa equipped with a rank-consistent CORAL head, achieves a Quadratic Weighted Kappa of 0.868 and an MAE of 0.496. Our results demonstrate that aligning optimization objectives with the non-equidistant, ordered structure of proficiency scales provides an essential inductive bias for reliable AES in low-resource, morphologically complex languages.
+\end{abstract}
+
+\section{Introduction}
+Automated Essay Scoring (AES) has matured rapidly for English, yet it remains comparatively sparse for morphologically rich languages \cite{li2024,firoozi2023,misgna2024}. Russian presents additional challenges: fusional morphology, high inflectional variability, flexible word order, complex case-agreement dependencies, and, most crucially, an acute scarsity of annotated learner corpora \cite{rozovskaya2019}. These properties complicate both the extraction of stable surface features and degrade the transfer performance of pretrained models trained predominantly on well-formed, edited native text.
+
+In this work, we address three research questions:
+\begin{enumerate}
+  \item \textbf{Model Paradigm:} Do fine-tuned contextual Transformer representations outperform traditional, linguistically engineered feature baselines in low-resource Russian L2 assessment?
+  \item \textbf{Loss Formulation:} Does explicitly enforcing an ordinal inductive bias (via cumulative thresholding) yield measurable gains over metric regression and nominal cross-entropy classification?
+  \item \textbf{Complementarity:} Does combining explicit linguistic indicators with dense contextual representations via early or late fusion provide complementary predictive signal?
+\end{enumerate}
+
+Our central claim is that standard machine learning objectives conflict with the psychometric reality of language proficiency scales such as ACTFL \cite{actfl} or CEFR. Traditional linear regression assumes an \textit{equidistant metric space}, presupposing that the developmental step between Novice sublevels equals the substantial structural shift required to cross the ``Intermediate Plateau.'' Conversely, nominal multi-class classification treats proficiency categories as independent and unordered, penalizing a minor one-band adjacent discrepancy identically to a catastrophic cross-spectrum error.
+
+To bridge this disconnect, we explore ordinal regression objectives—specifically Consistent Rank Logits (CORAL) \cite{coral} and Conditional Ordinal Regression (CORN) \cite{corn}—that decompose the scoring task into cumulative binary thresholds while learning flexible, non-uniform class boundaries. We evaluate these models on an authentic, highly skewed dataset of 1,138 essays from the Middlebury Russian School. Under these low-resource, class-imbalanced constraints, we show that proper ordinal loss alignment functions as a critical regularizer, yielding superior grade agreement and significantly lower absolute error.
+
+\section{Related Work}
+
+\paragraph{Feature-Based Linguistic Profiling in AES.}
+Automated scoring research historically relied on hand-crafted indicators of syntactic complexity, lexical richness, and error distributions \cite{li2024}. In morphologically rich languages like Russian, surface metrics (e.g., raw length) often conflate distinct developmental phenomena; dependency-based measures—such as Mean Dependency Distance (MDD) and Average Tree Depth—provide more reliable developmental indices across proficiency levels \cite{kisselev2021, kopotev2022syntactic}. Similarly, length-invariant metrics such as Moving-Average Type-Token Ratio (MATTR) and phraseological association indices capture lexical sophistication without introducing volume artifacts \cite{vakhranev2025lexical, kopotev2025colloc}. However, while highly interpretable, hand-engineered feature spaces remain fundamentally constrained to local morphosyntactic and lexical proxies, frequently failing to model global discourse coherence and topical argumentation.
+
+\paragraph{Contextual Encoders in Educational NLP.}
+Fine-tuning pretrained language models (PLMs) such as BERT and multilingual XLM-RoBERTa has driven substantial gains in essay assessment \cite{xlmr, misgna2024}. Self-attention mechanisms capture long-range dependencies, multi-word collocations, and contextual semantics directly from raw tokens. Nonetheless, existing Transformer-based AES literature predominantly addresses high-resource languages (e.g., English benchmarks like ASAP) or simplifies evaluation to binary/nominal classification \cite{firoozi2023}. Furthermore, recent attempts to fuse engineered linguistic metrics with contextual embeddings (early or late fusion) have yielded inconsistent outcomes across tasks and dataset sizes \cite{uto2020}.
+
+\paragraph{Ordinal Formulation of Proficiency Scales.}
+Educational rubrics such as ACTFL \cite{actfl} and CEFR are ordinal constructs: levels represent an ordered hierarchy of communicative competence, but the developmental intervals between adjacent bands are non-uniform. Standard nominal classification (cross-entropy) ignores rank ordering entirely, whereas metric regression (MSE) erroneously assumes equidistant intervals across the scale \cite{wang2022bert}. Ordinal regression frameworks such as Consistent Rank Logits (CORAL) \cite{coral} and Conditional Ordinal Regression (CORN) \cite{corn} address this gap by decomposing the multiclass task into ordered binary decisions. While ordinal learning has gained traction in computer vision and general ranking tasks, its utility as an inductive bias for low-resource, morphologically complex learner corpora remains underexplored. We bridge this gap by benchmarking feature-based, deep Transformer, and hybrid fusion architectures under both nominal and ordinal formulations.
+
+\section{Dataset}
+We use 1,138 essays from the Middlebury Russian School \cite{merrill2021}, annotated on an eight-level ACTFL ordinal scale ranging from Novice Mid to Advanced High \cite{actfl}. Essays were written under comparable classroom prompts and evaluated by trained instructors. The distribution is strongly imbalanced: Intermediate levels account for more than half of the data, while the lowest and highest levels comprise less than five percent each. We perform stratified five-fold cross-validation to reduce variance and to preserve label proportions across splits. 
+
+We report Quadratic Weighted Kappa (QWK) as the primary metric, reflecting agreement with the human ordinal scale. Secondary metrics are MAE and RMSE, which capture absolute error magnitude. QWK emphasizes near-diagonal agreement and penalizes distant errors; MAE provides a more intuitive measure of average deviation.
+
+\section{Model Families}
+We evaluate three families of models: feature-based learners, Transformer encoders, and hybrid fusion methods. All models are tuned on the training folds with a development split from each fold; hyperparameters are selected to maximize mean QWK across development sets.
+
+\subsection{Feature-Based Models}
+We extract 19 core linguistic features that capture mean dependency depth, clause length, type--token ratios, proportion of content words, and normalized counts of orthographic and grammatical errors. WHAT ELSE???
+
+Based on these features, we compare several objectives:
+\begin{itemize}
+  \item Linear Regression (MSE): treats labels as continuous values.
+  \item Cross-Entropy: nominal multiclass classification.
+  \item CORAL: cumulative ordinal regression with shared weights.
+  \item CORN: sequential ordinal regression with independent heads.
+\end{itemize}
+
+Table~\ref{tab:feature} summarizes performance. The best feature-based model is Feature-CORN with QWK 0.761 and MAE 0.672. Ordinal objectives reduce MAE relative to regression, indicating fewer large errors, while QWK remains comparable across objective types.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{Objective} & \textbf{QWK} & \textbf{MAE} \\
+\midrule
+Feature-19 & MSE & 0.742 & 0.701 \\
+Feature-19 & CE & 0.748 & 0.690 \\
+Feature-19 & CORAL & 0.756 & 0.678 \\
+Feature-19 & CORN & \textbf{0.761} & 0.672 \\
+Feature-24 & MSE & 0.746 & 0.695 \\
+Feature-24 & CE & 0.752 & 0.683 \\
+Feature-24 & CORAL & 0.758 & 0.670 \\
+Feature-24 & CORN & \textbf{0.761} & 0.672 \\
+\bottomrule
+\end{tabular}
+\caption{Feature-based models (mean over 5 folds). Ordinal objectives reduce MAE without large changes in QWK.}
+\label{tab:feature}
+\end{table}
+
+\subsection{Transformer Models}
+We use XLM-RoBERTa-base as the backbone with a maximum input length of 512 tokens. We compare several heads and training objectives. For the MSE setup, we use a linear regression head. For Cross-Entropy, we use a standard softmax classifier. For ordinal objectives, we implement CORAL and CORN heads. We also evaluate a deeper CORAL head with a two-layer MLP before the ordinal output, which we find beneficial for capturing non-linear mappings between representations and thresholds.
+
+Table~\ref{tab:transformer} shows that all Transformer models outperform feature-based baselines. The nominal Cross-Entropy head performs strongly, but explicit ordinality yields further improvements. The best model is deep CORAL, achieving QWK 0.868 and MAE 0.496. This represents a large reduction in error magnitude and a notable increase in agreement with the human scale.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Head} & \textbf{Objective} & \textbf{QWK} & \textbf{MAE} \\
+\midrule
+Linear & MSE & 0.832 & 0.605 \\
+CORN & Ordinal & 0.831 & 0.579 \\
+Softmax & CE & 0.848 & 0.532 \\
+CORAL & Ordinal & \textbf{0.868} & 0.496 \\
+\bottomrule
+\end{tabular}
+\caption{Transformer results with XLM-RoBERTa-base. Deep CORAL yields the highest QWK and lowest MAE.}
+\label{tab:transformer}
+\end{table}
+
+\subsection{Hybrid Fusion}
+We evaluate two fusion strategies. Early fusion concatenates engineered features with the Transformer [CLS] embedding, followed by a shared classifier. Late fusion ensembles independent feature-based and Transformer models by averaging predicted label distributions or ordinal probabilities.
+
+Early fusion results in a QWK of 0.835, below the best Transformer model. Late fusion attains QWK 0.861, slightly below the deep CORAL model. The lack of improvement suggests that the Transformer embeddings already capture the signals present in the engineered feature set and that complementary information is limited in this dataset.
+
+\section{Experimental Setup}
+All experiments use stratified five-fold cross-validation. We tokenize with the XLM-RoBERTa tokenizer and truncate or pad to 512 tokens. For ordinal heads, we compute cumulative probabilities and recover the predicted label by thresholding at 0.5, which we found stable across folds. We report mean and standard deviation across folds, though tables focus on mean values for clarity.
+
+We select learning rates from \{1e-5, 2e-5, 3e-5\} and batch sizes from \{8, 16\}. Training uses early stopping on development QWK with a patience of three epochs. Feature-based models are trained with standardized inputs and L2 regularization tuned per objective. For all models, label distribution imbalance is handled implicitly via the ordinal objectives and via stratified sampling, without explicit class weighting. We explore class weighting in preliminary experiments but observed inconsistent improvements, likely due to label sparsity at the extremes.
+
+\section{Error Analysis}
+Confusion matrices reveal strong diagonal concentration, particularly for levels 3--5, which correspond to the Intermediate range. Most errors are adjacent misclassifications, reflecting the inherent ambiguity between neighboring proficiency levels. Catastrophic outliers are rare but more frequent at extreme levels due to data scarcity. These patterns indicate that the models largely learn a meaningful ordering but struggle to calibrate thresholds at the edges of the scale.
+
+We also report a coarse-grained evaluation into three bands: Novice, Intermediate, and Advanced. This aggregation reduces variance and raises accuracy to approximately 61\%, suggesting that the models robustly capture coarse proficiency distinctions even when fine-grained separation is difficult.
+
+Ordinal modeling mitigates the imbalance by linking thresholds cumulatively. In practice, CORAL reduces large errors by learning a monotonic sequence of decision boundaries, which yields better alignment with the ACTFL structure. This behavior is reflected in lower MAE and RMSE for ordinal objectives, even when QWK is only marginally improved relative to nominal classification.
+
+\section{Discussion}
+\subsection{Ordinal Advantage}
+Linear regression assumes equidistance among labels; cross-entropy treats labels as unordered categories. Both assumptions conflict with ACTFL-style scales, where adjacent levels can be closer or farther apart depending on descriptor granularity. CORAL addresses this by learning non-uniform thresholds. Our results show that ordinal objectives consistently reduce error magnitude and improve rank alignment, especially in the low-data regime.
+
+\subsection{Feature Redundancy and Complementarity}
+Explicit syntactic and lexical metrics provide a strong baseline signal, with QWK around 0.76. However, contextual embeddings capture broader discourse and pragmatic cues, and these appear to subsume engineered signals. The underperformance of hybrid fusion indicates that additional feature engineering may be less beneficial when using strong pretrained encoders, at least at the current dataset size.
+
+\subsection{Data Efficiency}
+Shared-weight ordinal heads (CORAL) outperform independent heads (CORN) in low-data conditions. This suggests that coupling thresholds with a shared representation reduces variance and improves generalization. The gain is particularly visible in MAE, indicating fewer large deviations from the gold scale.
+
+\section{Conclusion}
+We present a systematic study of AES for Russian learner essays under low-resource conditions. Transformer-based models substantially outperform feature-only approaches, and explicit ordinal modeling yields consistent gains. Hybrid feature fusion provides no additional benefit under a strong pretrained encoder. Our best model, XLM-RoBERTa with a CORAL ordinal head, achieves QWK 0.868 and MAE 0.496. These findings confirm the importance of aligning optimization objectives with the ordered structure of proficiency scales in low-resource AES.
+
+\section{Limitations and Future Work}
+The dataset size limits the reliability of the most advanced models and restricts error analysis at the extremes of the scale. Future work should explore data augmentation for learner corpora, prompt-level modeling to handle task effects, and multilingual transfer with related Slavic languages. More detailed annotation protocols could also help disentangle lexical from discourse-level proficiency signals.
+
+\section*{Acknowledgments}
+Omitted for anonymous review.
+
+\begin{thebibliography}{9}
+\bibitem{xlmr}
+Alexis Conneau, Kartikay Khandelwal, Naman Goyal, Vishrav Chaudhary, Guillaume Wenzek, Francisco Guzm\'an, Edouard Grave, Myle Ott, Luke Zettlemoyer, and Veselin Stoyanov. 2020. Unsupervised cross-lingual representation learning at scale. In \textit{Proceedings of ACL}.
+
+\bibitem{coral}
+Wenzhi Cao, Vahid Mirjalili, and Sebastian Raschka. 2020. Rank consistent ordinal regression for neural networks. In \textit{Proceedings of NeurIPS}.
+
+\bibitem{corn}
+Wenzhi Cao, Vahid Mirjalili, and Sebastian Raschka. 2020. A label-wise representation for ordinal regression. In \textit{Proceedings of NeurIPS}.
+
+\bibitem{actfl}
+ACTFL. 2012. ACTFL proficiency guidelines. American Council on the Teaching of Foreign Languages.
+
+\bibitem{merrill2021}
+J. Merrill, E. Dengub, and D. Pastushenkov. 2021. Language gains in intensive synchronous online and face-to-face Russian immersion programs: A comparison. \textit{Russian Language Journal}, 71(2).
+doi:10.70163/0036-0252.1006
+
+\bibitem{rozovskaya2019}
+Alla Rozovskaya and Dan Roth. 2019. Grammar Error Correction in Morphologically Rich Languages: The Case of Russian.
+
+\bibitem{firoozi2023}
+T. Firoozi. 2023. Language models in automated essay scoring, focusing on transformer models in languages like Turkish.
+
+\bibitem{li2024}
+S. Li and V. Ng. 2024. Automated Essay Scoring: Recent Successes and Future Directions. In \textit{Proceedings of IJCAI}.
+
+\bibitem{misgna2024}
+H. Misgna et al. 2024. A survey on deep learning-based automated essay scoring and feedback generation. \textit{Artificial Intelligence Review}.
+
+\bibitem{wang2022bert}
+Y. Wang, C. Wang, R. Li, et al. 2022. On the use of BERT for automated essay scoring: Joint learning of multi-scale essay representation. arXiv preprint arXiv:2205.03835.
+
+\bibitem{kopotev2025colloc}
+M. Kopotev, A. Klimov, and O. Kisselev. 2025. Exploring collocational complexity in L2 Russian: A corpus-driven contrastive analysis. \textit{International Journal of Bilingualism}, Special Issue: Multiword Units in Multilingual Speakers, 9(2): 439--455.
+
+\bibitem{vakhranev2025lexical}
+A. Vakhranev, O. Kisselev, and M. Kopotev. 2025. Assessing lexical proficiency in Russian as a second language using indices of lexical diversity, sophistication, and fluency. \textit{Modern Language Journal}, 109: 344--364. doi:10.1111/modl.12998.
+
+\bibitem{kopotev2022syntactic}
+M. Kopotev, A. Klimov, and O. Kisselev. 2022. Syntactic complexity measures as linguistic correlates of proficiency level in learner Russian. In E. Le\'nko-Szyma\'nska and S. G\"otz (Eds.), \textit{Complexity, Accuracy and Fluency}. John Benjamins Publishing Company, Amsterdam; Philadelphia, pp. 51--80.
+
+\bibitem{kisselev2021}
+Olesya Kisselev, Andrey Klimov, and Mikhail Kopotev. 2021.
+Syntactic complexity measures as indices of language proficiency in writing: Focus on heritage learners of Russian.
+\textit{Heritage Language Journal}, 18(3):1--30.
+
+
+\bibitem{uto2020}
+Masaki Uto, Yikuan Xie, and Maomi Ueno. 2020.
+Neural Automated Essay Scoring Incorporating Hand-Crafted Features.
+In \textit{Proceedings of the 28th International Conference on Computational Linguistics (COLING)}, pages 6077--6088.
+\end{thebibliography}
+
+\end{document}
