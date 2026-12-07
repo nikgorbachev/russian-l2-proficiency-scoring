@@ -1,0 +1,218 @@
+{
+  "preprocessing_diagnostics": {
+    "total_unique_students_in_spreadsheets": 472,
+    "total_valid_exam_scores": 842,
+    "excluded_extreme_scores_nl_or_s": {
+      "3": 1
+    },
+    "unmapped_non_empty_score_strings": {},
+    "total_raw_txt_files_scanned": 1255,
+    "excluded_non_original_or_duplicate_dir_files": 112,
+    "unmatched_student_id_files": 51,
+    "unmatched_score_files": 0,
+    "empty_text_files": 0,
+    "exact_duplicate_texts_removed": 0,
+    "encodings_used": {
+      "cp1251": 7,
+      "utf-8-sig": 1085
+    },
+    "clean_essays_total": 1092,
+    "stub_word_threshold": 10,
+    "stub_essays_flagged": 12
+  },
+  "dataset_stats": {
+    "n_essays": 1092,
+    "n_unique_students": 238,
+    "n_unique_exams": 414,
+    "students_by_num_years": {
+      "1": 228,
+      "2": 10
+    },
+    "by_year": {
+      "2017": 79,
+      "2018": 116,
+      "2019": 613,
+      "2020": 284
+    },
+    "by_test_type": {
+      "Entrance": 531,
+      "Exit": 561
+    },
+    "by_prompt": {
+      "Post_Prompt1": 201,
+      "Post_Prompt2": 171,
+      "Post_Prompt3": 159,
+      "Post_Prompt4": 30,
+      "Pre_Prompt0": 15,
+      "Pre_Prompt1": 186,
+      "Pre_Prompt2": 176,
+      "Pre_Prompt3": 154
+    },
+    "label_distribution_0_to_7": {
+      "0": 21,
+      "1": 52,
+      "2": 74,
+      "3": 363,
+      "4": 257,
+      "5": 200,
+      "6": 113,
+      "7": 12
+    },
+    "coarse_band_distribution": {
+      "Novice": 73,
+      "Intermediate": 694,
+      "Advanced": 325
+    },
+    "word_count_stats": {
+      "min": 3,
+      "p10": 60,
+      "median": 165,
+      "mean": 179.58,
+      "p90": 320,
+      "p95": 370,
+      "max": 738
+    }
+  },
+  "split_protocol": {
+    "method": "StratifiedGroupKFold (outer=5, inner_dev=1/6 of outer train)",
+    "group_column": "Student_ID (strictly across all years)",
+    "seed": 42,
+    "zero_student_leakage_verified": true,
+    "folds": {
+      "fold_0": {
+        "n_inner_train": 727,
+        "n_inner_dev": 146,
+        "n_test": 219,
+        "n_unique_students_test": 48,
+        "n_unique_students_dev": 33,
+        "test_class_dist": {
+          "0": 4,
+          "1": 10,
+          "2": 15,
+          "3": 73,
+          "4": 51,
+          "5": 40,
+          "6": 22,
+          "7": 4
+        },
+        "inner_dev_class_dist": {
+          "0": 2,
+          "1": 8,
+          "2": 10,
+          "3": 49,
+          "4": 34,
+          "5": 26,
+          "6": 14,
+          "7": 3
+        }
+      },
+      "fold_1": {
+        "n_inner_train": 729,
+        "n_inner_dev": 144,
+        "n_test": 219,
+        "n_unique_students_test": 48,
+        "n_unique_students_dev": 33,
+        "test_class_dist": {
+          "0": 4,
+          "1": 10,
+          "2": 15,
+          "3": 72,
+          "4": 51,
+          "5": 41,
+          "6": 23,
+          "7": 3
+        },
+        "inner_dev_class_dist": {
+          "0": 2,
+          "1": 6,
+          "2": 9,
+          "3": 49,
+          "4": 33,
+          "5": 27,
+          "6": 14,
+          "7": 4
+        }
+      },
+      "fold_2": {
+        "n_inner_train": 726,
+        "n_inner_dev": 148,
+        "n_test": 218,
+        "n_unique_students_test": 47,
+        "n_unique_students_dev": 33,
+        "test_class_dist": {
+          "0": 4,
+          "1": 10,
+          "2": 15,
+          "3": 72,
+          "4": 51,
+          "5": 40,
+          "6": 23,
+          "7": 3
+        },
+        "inner_dev_class_dist": {
+          "0": 3,
+          "1": 8,
+          "2": 10,
+          "3": 48,
+          "4": 34,
+          "5": 26,
+          "6": 15,
+          "7": 4
+        }
+      },
+      "fold_3": {
+        "n_inner_train": 727,
+        "n_inner_dev": 147,
+        "n_test": 218,
+        "n_unique_students_test": 48,
+        "n_unique_students_dev": 32,
+        "test_class_dist": {
+          "0": 4,
+          "1": 11,
+          "2": 14,
+          "3": 73,
+          "4": 52,
+          "5": 39,
+          "6": 23,
+          "7": 2
+        },
+        "inner_dev_class_dist": {
+          "0": 2,
+          "1": 7,
+          "2": 10,
+          "3": 48,
+          "4": 35,
+          "5": 27,
+          "6": 14,
+          "7": 4
+        }
+      },
+      "fold_4": {
+        "n_inner_train": 725,
+        "n_inner_dev": 149,
+        "n_test": 218,
+        "n_unique_students_test": 47,
+        "n_unique_students_dev": 35,
+        "test_class_dist": {
+          "0": 5,
+          "1": 11,
+          "2": 15,
+          "3": 73,
+          "4": 52,
+          "5": 40,
+          "6": 22
+        },
+        "inner_dev_class_dist": {
+          "0": 3,
+          "1": 6,
+          "2": 10,
+          "3": 48,
+          "4": 35,
+          "5": 27,
+          "6": 16,
+          "7": 4
+        }
+      }
+    }
+  }
+}
